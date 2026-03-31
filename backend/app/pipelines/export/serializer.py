@@ -133,12 +133,19 @@ class SongExporter:
         arrangement: ArrangementBlueprint,
         section_markers: list[SectionDescriptor],
     ) -> ArrangementDetailSchema:
+        arrangement_start = min((note.start for note in arrangement.notes), default=0.0)
         notes = [
-            self._build_note(index, note, arrangement.accent_color, intro_offset=INTRO_LEAD_IN_SECONDS)
+            self._build_note(
+                index,
+                note,
+                arrangement.accent_color,
+                intro_offset=INTRO_LEAD_IN_SECONDS,
+                source_offset=arrangement_start,
+            )
             for index, note in enumerate(arrangement.notes)
         ]
         max_duration = max(
-            (note.start + note.duration + INTRO_LEAD_IN_SECONDS for note in arrangement.notes),
+            ((note.start - arrangement_start) + note.duration + INTRO_LEAD_IN_SECONDS for note in arrangement.notes),
             default=0.0,
         )
         return ArrangementDetailSchema(
@@ -155,7 +162,7 @@ class SongExporter:
             section_markers=[
                 SongSectionMarkerSchema(
                     label=marker.label,
-                    start_seconds=round(marker.start_seconds + INTRO_LEAD_IN_SECONDS, 3),
+                    start_seconds=round(max(0.0, marker.start_seconds - arrangement_start) + INTRO_LEAD_IN_SECONDS, 3),
                     color=marker.color,
                 )
                 for marker in section_markers
@@ -172,6 +179,7 @@ class SongExporter:
         accent_color: str,
         *,
         intro_offset: float = 0.0,
+        source_offset: float = 0.0,
     ) -> NoteEventSchema:
         hand = note.hand_hint or choose_hand_for_pitch(note.pitch)
         if not isinstance(hand, HandAssignment):
@@ -180,7 +188,7 @@ class SongExporter:
             id=f"{note.group_id}-{index:04d}",
             pitch=note.pitch,
             note_name=midi_to_note_name(note.pitch),
-            start=round(note.start + intro_offset, 4),
+            start=round((note.start - source_offset) + intro_offset, 4),
             duration=round(note.duration, 4),
             velocity=round(note.velocity, 3),
             hand=hand,
