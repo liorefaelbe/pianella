@@ -1,0 +1,32 @@
+{
+  "songId": "song-c262c2c5eeac",
+  "youtubeUrl": "https://www.youtube.com/watch?v=MqTFEahfgOk",
+  "sourceType": "youtube",
+  "sourceFileName": null,
+  "metadata": {
+    "title": "Roxette - Listen To Your Heart (piano cover)",
+    "artistName": "Margarita Sipatova",
+    "durationSeconds": 235.0,
+    "sourceType": "youtube",
+    "sourceLabel": "YouTube Beta",
+    "originalFileName": null,
+    "thumbnailUrl": "https://i.ytimg.com/vi/MqTFEahfgOk/sddefault.jpg",
+    "audioMode": "yt-dlp-downloaded-source-audio",
+    "sourceMode": "audio-extracted",
+    "sourceAudioUrl": null,
+    "hasSourceAudio": false
+  },
+  "status": {
+    "state": "processing",
+    "stage": "analysis",
+    "progress": 0.38,
+    "message": "Estimating tempo, structure, and musical key...",
+    "errorMessage": null
+  },
+  "analysis": null,
+  "levels": [],
+  "createdAt": "2026-03-31T15:23:51.007754Z",
+  "updatedAt": "2026-03-31T15:23:52.539387Z",
+  "sourceFilePath": null,
+  "arrangements": {}
+}
