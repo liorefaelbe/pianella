@@ -6,6 +6,7 @@ interface TransportControlsProps {
   currentTime: number;
   duration: number;
   speed: number;
+  volume: number;
   soundMode: SoundMode;
   sampleState: "loading" | "ready" | "error";
   sampleError?: string | null;
@@ -14,6 +15,7 @@ interface TransportControlsProps {
   onTogglePlayback: () => Promise<void>;
   onRestart: () => void;
   onSpeedChange: (value: number) => void;
+  onVolumeChange: (value: number) => void;
   onSoundModeChange: (value: SoundMode) => void;
   onToggleFullscreen: () => Promise<void> | void;
 }
@@ -30,6 +32,7 @@ export function TransportControls({
   currentTime,
   duration,
   speed,
+  volume,
   soundMode,
   sampleState,
   sampleError,
@@ -38,6 +41,7 @@ export function TransportControls({
   onTogglePlayback,
   onRestart,
   onSpeedChange,
+  onVolumeChange,
   onSoundModeChange,
   onToggleFullscreen,
 }: TransportControlsProps) {
@@ -89,21 +93,40 @@ export function TransportControls({
         </div>
 
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs uppercase tracking-[0.24em] text-slate-500">Speed</span>
-            <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1">
-              {SPEED_OPTIONS.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => onSpeedChange(option)}
-                  className={`rounded-full px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] transition ${
-                    speed === option ? "bg-white text-slate-950" : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  {option * 100}%
-                </button>
-              ))}
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:gap-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs uppercase tracking-[0.24em] text-slate-500">Speed</span>
+              <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1">
+                {SPEED_OPTIONS.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => onSpeedChange(option)}
+                    className={`rounded-full px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] transition ${
+                      speed === option ? "bg-white text-slate-950" : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    {option * 100}%
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex min-w-[220px] items-center gap-3 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2.5">
+              <span className="text-xs uppercase tracking-[0.24em] text-slate-500">Volume</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={Math.round(volume * 100)}
+                onChange={(event) => onVolumeChange(Number(event.target.value) / 100)}
+                className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-white/15 accent-[#f5c46b]"
+                aria-label="Lesson volume"
+              />
+              <span className="w-10 text-right text-xs font-semibold uppercase tracking-[0.14em] text-slate-200">
+                {Math.round(volume * 100)}%
+              </span>
             </div>
           </div>
 

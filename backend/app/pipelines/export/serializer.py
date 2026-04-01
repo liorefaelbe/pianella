@@ -34,12 +34,19 @@ class SongExporter:
         source_type: str = "youtube",
         source_file_name: str | None = None,
         title_override: str | None = None,
+        intro_lead_in_seconds: float = INTRO_LEAD_IN_SECONDS,
+        normalize_arrangement_start: bool = True,
     ) -> SongRecordSchema:
         created = created_at or datetime.now(UTC)
         status = self._build_status(processing_snapshot)
         analysis = self._build_analysis(analysis_result)
         level_details = {
-            key: self._build_arrangement_detail(arrangement, analysis_result.section_markers)
+            key: self._build_arrangement_detail(
+                arrangement,
+                analysis_result.section_markers,
+                intro_lead_in_seconds=intro_lead_in_seconds,
+                normalize_arrangement_start=normalize_arrangement_start,
+            )
             for key, arrangement in arrangements.items()
         }
         level_summaries = [self._build_summary(detail) for detail in level_details.values()]
@@ -132,20 +139,23 @@ class SongExporter:
         self,
         arrangement: ArrangementBlueprint,
         section_markers: list[SectionDescriptor],
+        *,
+        intro_lead_in_seconds: float,
+        normalize_arrangement_start: bool,
     ) -> ArrangementDetailSchema:
-        arrangement_start = min((note.start for note in arrangement.notes), default=0.0)
+        arrangement_start = min((note.start for note in arrangement.notes), default=0.0) if normalize_arrangement_start else 0.0
         notes = [
             self._build_note(
                 index,
                 note,
                 arrangement.accent_color,
-                intro_offset=INTRO_LEAD_IN_SECONDS,
+                intro_offset=intro_lead_in_seconds,
                 source_offset=arrangement_start,
             )
             for index, note in enumerate(arrangement.notes)
         ]
         max_duration = max(
-            ((note.start - arrangement_start) + note.duration + INTRO_LEAD_IN_SECONDS for note in arrangement.notes),
+            ((note.start - arrangement_start) + note.duration + intro_lead_in_seconds for note in arrangement.notes),
             default=0.0,
         )
         return ArrangementDetailSchema(
@@ -162,7 +172,7 @@ class SongExporter:
             section_markers=[
                 SongSectionMarkerSchema(
                     label=marker.label,
-                    start_seconds=round(max(0.0, marker.start_seconds - arrangement_start) + INTRO_LEAD_IN_SECONDS, 3),
+                    start_seconds=round(max(0.0, marker.start_seconds - arrangement_start) + intro_lead_in_seconds, 3),
                     color=marker.color,
                 )
                 for marker in section_markers

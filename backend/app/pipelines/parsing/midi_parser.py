@@ -319,6 +319,9 @@ class MidiSongParser:
                         group_id=f"midi-{bucket:05d}-{track_index:02d}-{channel:02d}-{pitch}",
                         confidence=0.99 if track_is_melody or role in {SourceNoteRole.bass, SourceNoteRole.harmony} else 0.96,
                         lane=pitch,
+                        track_index=track_index,
+                        track_name=str(note.get("track_name", "")) or None,
+                        channel=channel,
                     )
                 )
 

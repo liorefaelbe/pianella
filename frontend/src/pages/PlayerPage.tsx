@@ -66,6 +66,13 @@ export function PlayerPage() {
   }, [navigate, songId]);
 
   useEffect(() => {
+    if (song && song.levels.length <= 1) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("level");
+      window.history.replaceState(window.history.state, "", url);
+      return;
+    }
+
     if (fullscreen.isFullscreen) {
       return;
     }
@@ -73,17 +80,21 @@ export function PlayerPage() {
     const url = new URL(window.location.href);
     url.searchParams.set("level", selectedLevel);
     window.history.replaceState(window.history.state, "", url);
-  }, [fullscreen.isFullscreen, selectedLevel]);
+  }, [fullscreen.isFullscreen, selectedLevel, song]);
 
   useEffect(() => {
     if (!songId || !song) {
       return;
     }
 
+    const resolvedLevel = song.levels.some((level) => level.level === selectedLevel)
+      ? selectedLevel
+      : (song.levels[0]?.level ?? "level1");
+
     const loadArrangement = async () => {
       try {
         setIsLevelLoading(true);
-        const nextArrangement = await api.getSongLevel(songId, selectedLevel);
+        const nextArrangement = await api.getSongLevel(songId, resolvedLevel);
         startTransition(() => {
           setArrangement(nextArrangement);
         });
@@ -127,6 +138,7 @@ export function PlayerPage() {
 
   const sections = arrangement?.sectionMarkers ?? song.analysis?.sectionMarkers ?? [];
   const displayDuration = arrangement?.durationSeconds ?? song.metadata.durationSeconds;
+  const hasMultipleLevels = song.levels.length > 1;
 
   const handleDeleteSong = async () => {
     if (!window.confirm(`Delete "${song.metadata.title}"?`)) {
@@ -181,11 +193,17 @@ export function PlayerPage() {
               </div>
 
               <div className="flex flex-col gap-2 lg:items-end">
-                <LevelSelector
-                  levels={song.levels}
-                  selectedLevel={selectedLevel}
-                  onSelect={setSelectedLevel}
-                />
+                {hasMultipleLevels ? (
+                  <LevelSelector
+                    levels={song.levels}
+                    selectedLevel={selectedLevel}
+                    onSelect={setSelectedLevel}
+                  />
+                ) : (
+                  <div className="inline-flex h-10 items-center rounded-full border border-[#f5c46b]/20 bg-[#f5c46b]/10 px-4 text-xs font-semibold uppercase tracking-[0.18em] text-[#f9e6b6]">
+                    {song.levels[0]?.label ?? "Lesson"}
+                  </div>
+                )}
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -224,6 +242,7 @@ export function PlayerPage() {
               currentTime={transport.currentTime}
               duration={transport.duration}
               speed={transport.speed}
+              volume={transport.volume}
               soundMode={transport.soundMode}
               sampleState={transport.sampleState}
               sampleError={transport.sampleError}
@@ -232,6 +251,7 @@ export function PlayerPage() {
               onTogglePlayback={transport.togglePlayback}
               onRestart={transport.restart}
               onSpeedChange={transport.setSpeed}
+              onVolumeChange={transport.setVolume}
               onSoundModeChange={transport.setSoundMode}
               onToggleFullscreen={fullscreen.toggleFullscreen}
             />
@@ -301,29 +321,31 @@ export function PlayerPage() {
                   ) : null}
                 </div>
               </GlassPanel>
-              <GlassPanel eyebrow="Sections">
-                <div className="space-y-3">
-                  {sections.map((marker) => (
-                    <button
-                      key={`${marker.label}-${marker.startSeconds}`}
-                      type="button"
-                      onClick={() => {
-                        transport.seek(marker.startSeconds);
-                        setIsDetailsOpen(false);
-                      }}
-                      className="flex w-full items-center justify-between rounded-[20px] border border-white/10 bg-slate-950/55 px-4 py-3 text-left transition hover:border-white/20 hover:bg-white/[0.04]"
-                    >
-                      <span className="flex items-center gap-3 text-sm text-white">
-                        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: marker.color }} />
-                        {marker.label}
-                      </span>
-                      <span className="text-xs uppercase tracking-[0.18em] text-slate-500">
-                        {marker.startSeconds.toFixed(1)}s
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </GlassPanel>
+              {sections.length > 0 ? (
+                <GlassPanel eyebrow="Sections">
+                  <div className="space-y-3">
+                    {sections.map((marker) => (
+                      <button
+                        key={`${marker.label}-${marker.startSeconds}`}
+                        type="button"
+                        onClick={() => {
+                          transport.seek(marker.startSeconds);
+                          setIsDetailsOpen(false);
+                        }}
+                        className="flex w-full items-center justify-between rounded-[20px] border border-white/10 bg-slate-950/55 px-4 py-3 text-left transition hover:border-white/20 hover:bg-white/[0.04]"
+                      >
+                        <span className="flex items-center gap-3 text-sm text-white">
+                          <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: marker.color }} />
+                          {marker.label}
+                        </span>
+                        <span className="text-xs uppercase tracking-[0.18em] text-slate-500">
+                          {marker.startSeconds.toFixed(1)}s
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </GlassPanel>
+              ) : null}
 
               <button
                 type="button"

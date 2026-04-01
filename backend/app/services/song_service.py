@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from time import sleep
@@ -9,6 +10,7 @@ from app.core.config import Settings
 from app.core.exceptions import ProcessingError
 from app.models.domain import ProcessingSnapshot
 from app.models.enums import ProcessingStage, ProcessingState
+from app.pipelines.arrangement.midi_lessons import MidiLessonBuilder
 from app.pipelines.analysis.tempo import TempoEstimator
 from app.pipelines.arrangement.strategies import ArrangementEngine
 from app.pipelines.export.serializer import SongExporter
@@ -28,6 +30,7 @@ class SongService:
         tempo_estimator: TempoEstimator,
         transcriber: MockTranscriber,
         arranger: ArrangementEngine,
+        midi_lesson_builder: MidiLessonBuilder,
         exporter: SongExporter,
         midi_parser: MidiSongParser,
     ) -> None:
@@ -37,6 +40,7 @@ class SongService:
         self.tempo_estimator = tempo_estimator
         self.transcriber = transcriber
         self.arranger = arranger
+        self.midi_lesson_builder = midi_lesson_builder
         self.exporter = exporter
         self.midi_parser = midi_parser
 
@@ -241,27 +245,30 @@ class SongService:
         )
         self._simulate_latency()
 
-        self._mark(record.song_id, ProcessingStage.arrangement, 0.72, "Generating piano lesson levels from symbolic note data...")
-        arrangements = self.arranger.generate(parsed.source_notes, parsed.analysis_result)
+        self._mark(record.song_id, ProcessingStage.arrangement, 0.7, "Creating accompaniment, simplified piano, and original MIDI lessons...")
+        arrangements = self.midi_lesson_builder.generate(parsed.source_notes, parsed.analysis_result)
         self._simulate_latency()
 
-        self._mark(record.song_id, ProcessingStage.export, 0.94, "Packaging lesson data for the player...")
+        self._mark(record.song_id, ProcessingStage.export, 0.9, "Packaging MIDI lesson variants for the player...")
+        exact_analysis = replace(parsed.analysis_result, section_markers=[])
         completed_record = self.exporter.build_song_record(
             song_id=record.song_id,
             youtube_url=None,
             ingestion_result=parsed.ingestion_result,
-            analysis_result=parsed.analysis_result,
+            analysis_result=exact_analysis,
             processing_snapshot=ProcessingSnapshot(
                 state=ProcessingState.completed,
                 stage=ProcessingStage.completed,
                 progress=1.0,
-                message="MIDI lesson is ready.",
+                message="MIDI lesson variants are ready.",
             ),
             arrangements=arrangements,
             created_at=record.created_at,
             source_type="midi",
             source_file_name=record.source_file_name,
             title_override=record.metadata.title,
+            intro_lead_in_seconds=0.0,
+            normalize_arrangement_start=False,
         )
         completed_record.source_file_path = record.source_file_path
         self.repository.attach_rendered_song(completed_record)

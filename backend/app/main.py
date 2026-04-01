@@ -9,6 +9,7 @@ from app.api.routes import router
 from app.core.config import Settings, get_settings
 from app.core.exceptions import AppError
 from app.pipelines.analysis.tempo import TempoEstimator
+from app.pipelines.arrangement.midi_lessons import MidiLessonBuilder
 from app.pipelines.arrangement.strategies import ArrangementEngine
 from app.pipelines.export.serializer import SongExporter
 from app.pipelines.ingestion.youtube import YouTubeIngestor
@@ -57,6 +58,7 @@ def build_app(settings: Settings | None = None) -> FastAPI:
         tempo_estimator=TempoEstimator(),
         transcriber=MockTranscriber(),
         arranger=ArrangementEngine(),
+        midi_lesson_builder=MidiLessonBuilder(),
         exporter=SongExporter(),
         midi_parser=MidiSongParser(),
     )

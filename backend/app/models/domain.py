@@ -61,6 +61,9 @@ class SourceNoteEvent:
     group_id: str
     confidence: float = 0.85
     lane: int | None = None
+    track_index: int | None = None
+    track_name: str | None = None
+    channel: int | None = None
 
 
 @dataclass(slots=True)

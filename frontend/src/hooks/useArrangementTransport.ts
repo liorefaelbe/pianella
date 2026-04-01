@@ -18,6 +18,10 @@ function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
 }
 
+function gainToDb(gain: number) {
+  return 20 * Math.log10(Math.max(gain, 0.0001));
+}
+
 function findNextNoteIndex(notes: NoteEvent[], time: number): number {
   const index = notes.findIndex((note) => note.start + note.duration >= time);
   return index === -1 ? notes.length : index;
@@ -41,16 +45,19 @@ export function useArrangementTransport(
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [speed, setSpeed] = useState(1);
+  const [volume, setVolumeState] = useState(0.88);
   const [soundMode, setSoundModeState] = useState<SoundMode>(options.sourceAudioUrl ? "song" : "piano");
   const [sampleState, setSampleState] = useState<SampleState>("loading");
   const [sampleError, setSampleError] = useState<string | null>(null);
 
   const samplerRef = useRef<Tone.Sampler | null>(null);
+  const samplerVolumeRef = useRef<Tone.Volume | null>(null);
   const sourceAudioRef = useRef<HTMLAudioElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const playingRef = useRef(false);
   const currentTimeRef = useRef(0);
   const speedRef = useRef(1);
+  const volumeRef = useRef(0.88);
   const soundModeRef = useRef<SoundMode>(options.sourceAudioUrl ? "song" : "piano");
   const nextIndexRef = useRef(0);
   const scheduledIdsRef = useRef<Set<string>>(new Set());
@@ -67,10 +74,12 @@ export function useArrangementTransport(
       : 0;
 
   useEffect(() => {
+    const outputVolume = new Tone.Volume(gainToDb(volumeRef.current));
     const limiter = new Tone.Limiter(-1.5).toDestination();
+    outputVolume.connect(limiter);
     const reverb = new Tone.JCReverb(0.32);
     reverb.wet.value = 0.18;
-    reverb.connect(limiter);
+    reverb.connect(outputVolume);
 
     const compressor = new Tone.Compressor({
       threshold: -20,
@@ -107,16 +116,19 @@ export function useArrangementTransport(
     }).connect(filter);
 
     samplerRef.current = sampler;
+    samplerVolumeRef.current = outputVolume;
 
     return () => {
       sampler.releaseAll();
       sampler.dispose();
+      outputVolume.dispose();
       filter.dispose();
       eq.dispose();
       compressor.dispose();
       reverb.dispose();
       limiter.dispose();
       samplerRef.current = null;
+      samplerVolumeRef.current = null;
     };
   }, []);
 
@@ -126,7 +138,7 @@ export function useArrangementTransport(
       audio.preload = "auto";
       audio.crossOrigin = "anonymous";
       audio.playbackRate = speedRef.current;
-      audio.volume = getSoundModeVolume(soundModeRef.current);
+      audio.volume = clamp(volumeRef.current * getSoundModeVolume(soundModeRef.current), 0, 1);
     }
     sourceAudioRef.current = audio;
     sourceAudioStartedRef.current = false;
@@ -158,6 +170,10 @@ export function useArrangementTransport(
     speedRef.current = speed;
   }, [speed]);
 
+  useEffect(() => {
+    volumeRef.current = volume;
+  }, [volume]);
+
   const usingSourceClock = () =>
     Boolean(
       sourceAudioRef.current &&
@@ -186,7 +202,7 @@ export function useArrangementTransport(
     }
 
     audio.playbackRate = speedRef.current;
-    audio.volume = getSoundModeVolume(soundModeRef.current);
+    audio.volume = clamp(volumeRef.current * getSoundModeVolume(soundModeRef.current), 0, 1);
 
     if (soundModeRef.current === "piano" || songTime < lessonLeadInSeconds) {
       audio.pause();
@@ -218,7 +234,7 @@ export function useArrangementTransport(
     soundModeRef.current = soundMode;
     const audio = sourceAudioRef.current;
     if (audio) {
-      audio.volume = getSoundModeVolume(soundMode);
+      audio.volume = clamp(volumeRef.current * getSoundModeVolume(soundMode), 0, 1);
       audio.playbackRate = speedRef.current;
     }
 
@@ -255,6 +271,17 @@ export function useArrangementTransport(
 
     samplerRef.current?.releaseAll();
   }, [soundMode, lessonLeadInSeconds]);
+
+  useEffect(() => {
+    if (samplerVolumeRef.current) {
+      samplerVolumeRef.current.volume.value = gainToDb(volume);
+    }
+
+    const audio = sourceAudioRef.current;
+    if (audio) {
+      audio.volume = clamp(volume * getSoundModeVolume(soundModeRef.current), 0, 1);
+    }
+  }, [volume]);
 
   useEffect(() => {
     playingRef.current = false;
@@ -469,6 +496,12 @@ export function useArrangementTransport(
     setSoundModeState(nextMode);
   };
 
+  const updateVolume = (nextVolume: number) => {
+    const normalized = clamp(nextVolume, 0, 1);
+    setVolumeState(normalized);
+    volumeRef.current = normalized;
+  };
+
   const activePitches = notes
     .filter((note) => note.start <= currentTime && note.start + note.duration > currentTime)
     .map((note) => note.pitch);
@@ -478,6 +511,7 @@ export function useArrangementTransport(
     currentTime,
     duration,
     speed,
+    volume,
     soundMode,
     sampleState,
     sampleError,
@@ -487,6 +521,7 @@ export function useArrangementTransport(
     restart,
     seek,
     setSpeed: updateSpeed,
+    setVolume: updateVolume,
     setSoundMode,
     togglePlayback: async () => {
       if (playingRef.current) {
